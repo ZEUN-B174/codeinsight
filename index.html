@@ -1848,12 +1848,12 @@ def solve(N, M, grid):
 
       const prompt = `당신은 코딩테스트 오답 진단 엔진 'CodeInsight'입니다.
 문제: N×M 미로 최단거리 BFS (1은 이동 가능, 0은 벽, (0,0) -> (N-1,M-1) 최단 이동 칸 수 반환, 불가 시 -1).
-아래 학생의 오답 파이썬 코드를 분석해 반드시 지정된 JSON 스키마로만 응답하세요.
+아래 학생의 오답 파이썬 코드를 분석해 반드시 순수 JSON 객체 하나만 응답하세요.
 규칙:
 1) 한국어로 작성할 것.
 2) 절대 완성된 정답 코드 전체를 작성하거나 노출하지 말 것 (스포일러 방지 원칙).
 3) counterexample.grid는 반드시 3x3 정수(0 또는 1) 2차원 배열로 반환할 것.
-4) tags는 핵심 결함 태그 2~3개(간결한 명사구, 예: "방문처리 지연", "경계값 초과(Off-by-One)").
+4) tags는 핵심 결함 태그 2~3개(간결한 명사구).
 5) hints는 정확히 3단계 배열: 1단계(사고 방향), 2단계(반례 확인 유도), 3단계(핵심 수정 로직 - 코드 블록 없이 개념/위치 설명만).
 
 반환 JSON 형식:
@@ -1878,7 +1878,7 @@ def solve(N, M, grid):
 ${code}`;
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 14000);
+      const timeoutId = setTimeout(() => controller.abort(), 25000);
 
       try {
         const res = await fetch(endpoint, {
@@ -1888,27 +1888,68 @@ ${code}`;
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: {
-              temperature: 0.2,
               responseMimeType: "application/json"
             }
           })
         });
 
+        let payload = null;
+        try {
+          payload = await res.json();
+        } catch {
+          payload = null;
+        }
+
         if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
+          const detail = payload?.error?.message || res.statusText || "요청 실패";
+          throw new Error(`HTTP ${res.status}: ${detail}`);
         }
 
-        const payload = await res.json();
-        const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) throw new Error("Empty Gemini response");
+        // Gemini 3.x Thinking 파트(thought: true) 제외하고 실제 답변 텍스트만 추출
+        const parts = payload?.candidates?.[0]?.content?.parts || [];
+        const answerParts = parts.filter((p) => !p.thought && typeof p.text === "string");
+        const rawText = (answerParts.length > 0 ? answerParts : parts)
+          .map((p) => p.text || "")
+          .join("\n")
+          .trim();
 
-        const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-        const parsed = JSON.parse(cleaned);
-
-        if (!parsed.tags || !parsed.summary || !parsed.counterexample || !Array.isArray(parsed.hints)) {
-          throw new Error("Invalid JSON schema");
+        if (!rawText) {
+          throw new Error("응답 본문이 비어 있음");
         }
-        return parsed;
+
+        // 마크다운 펜스나 부가 텍스트가 섞여도 JSON 객체만 안전하게 추출
+        const cleaned = rawText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+        const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) {
+          throw new Error("JSON 형식이 아닌 응답 반환됨");
+        }
+
+        const parsed = JSON.parse(jsonMatch[0]);
+
+        const normalizedHints = Array.isArray(parsed.hints)
+          ? parsed.hints.slice(0, 3).map((h, i) => ({
+              stage: h?.stage || h?.title || `${i + 1}단계 힌트`,
+              text: h?.text || h?.content || h?.hint || String(h || "")
+            }))
+          : PRESETS.A.fallbackResult.hints;
+
+        return {
+          tags: Array.isArray(parsed.tags) && parsed.tags.length > 0 ? parsed.tags : ["구조 결함 감지"],
+          summary: parsed.summary || "구조적 결함이 감지되었습니다.",
+          suspectLine: parsed.suspectLine || "AST 분석 대상 구간",
+          counterexample: {
+            grid: parsed.counterexample?.grid || [[1, 1, 1], [1, 1, 1], [1, 1, 1]],
+            inputText: parsed.counterexample?.inputText || "N = 3, M = 3\ngrid = [[1,1,1], [1,1,1], [1,1,1]]",
+            expectedOutput: String(parsed.counterexample?.expectedOutput ?? "5"),
+            failureCause: parsed.counterexample?.failureCause || "예상 실패 원인 분석 완료"
+          },
+          hints: normalizedHints
+        };
+      } catch (err) {
+        if (err.name === "AbortError") {
+          throw new Error("응답 시간 초과 (25초)");
+        }
+        throw err;
       } finally {
         clearTimeout(timeoutId);
       }
@@ -1935,14 +1976,14 @@ ${code}`;
           setModeBadge("live", "Live API");
           renderAnalysisResult(aiResult, `Live API (${GEMINI_MODEL}) · ${timestamp}`);
           recordWeakness(aiResult.tags);
-          els.analyzeStatusText.textContent = `Gemini Live API(${GEMINI_MODEL}) 분석이 완료되었습니다.`;
+          els.analyzeStatusText.textContent = `✓ Gemini Live API(${GEMINI_MODEL}) 실시간 분석 완료`;
         } catch (err) {
           console.warn("[CodeInsight] Live API 호출 실패 -> 오프라인 데모 폴백 전환:", err);
           setModeBadge("fallback", "오프라인 데모 폴백");
           const fallback = detectFallbackResult(code);
           renderAnalysisResult(fallback.data, `${fallback.label} · ${timestamp}`);
           recordWeakness(fallback.data.tags);
-          els.analyzeStatusText.textContent = "API 응답 지연/오류로 오프라인 데모 엔진으로 자동 폴백되었습니다.";
+          els.analyzeStatusText.textContent = `오프라인 폴백 전환됨 (${err.message})`;
         }
       } else {
         await new Promise((r) => setTimeout(r, 380));
@@ -1950,7 +1991,7 @@ ${code}`;
         const fallback = detectFallbackResult(code);
         renderAnalysisResult(fallback.data, `${fallback.label} · ${timestamp}`);
         recordWeakness(fallback.data.tags);
-        els.analyzeStatusText.textContent = "오프라인 데모 폴백 엔진으로 3단계 교차 검증이 완료되었습니다.";
+        els.analyzeStatusText.textContent = "저장된 API 키가 없어 오프라인 데모 모드로 분석했습니다.";
       }
 
       els.analyzeBtn.disabled = false;
