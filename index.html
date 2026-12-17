@@ -1,0 +1,1928 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeInsight — 코딩테스트 오답 진단 MVP</title>
+  <style>
+    :root {
+      --bg-base: #080c14;
+      --bg-surface: #0f1623;
+      --bg-elevated: #161f30;
+      --bg-code: #0b101b;
+      --border-subtle: #1f2b3e;
+      --border-strong: #2e3f5b;
+      --text-primary: #eef2f8;
+      --text-secondary: #98a6bc;
+      --text-muted: #64748b;
+
+      --accent-indigo: #6366f1;
+      --accent-cyan: #22d3ee;
+      --accent-blue: #3b82f6;
+      --status-live: #10b981;
+      --status-fallback: #f59e0b;
+      --status-danger: #f43f5e;
+      --status-warn: #fb923c;
+
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 6px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", "D2Coding", Consolas, "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 18% 0%, rgba(99, 102, 241, 0.12), transparent 36%),
+        radial-gradient(circle at 82% 0%, rgba(34, 211, 238, 0.08), transparent 32%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ===== Header ===== */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 58px;
+      padding: 0 24px;
+      background: rgba(8, 12, 20, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #fff;
+    }
+
+    .logo-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent-indigo), var(--accent-cyan));
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 18px rgba(99, 102, 241, 0.35);
+    }
+
+    .badge-trl {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      color: #a5b4fc;
+      background: rgba(99, 102, 241, 0.14);
+      border: 1px solid rgba(99, 102, 241, 0.34);
+    }
+
+    .header-subtitle {
+      color: var(--text-muted);
+      font-size: 12px;
+      padding-left: 10px;
+      border-left: 1px solid var(--border-subtle);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      transition: all 0.25s ease;
+    }
+
+    .mode-badge.live {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .mode-badge.fallback {
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.12);
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .mode-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .mode-badge.live .mode-dot {
+      background: var(--status-live);
+      box-shadow: 0 0 8px var(--status-live);
+      animation: pulse 2s infinite;
+    }
+
+    .mode-badge.fallback .mode-dot {
+      background: var(--status-fallback);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .btn-ghost:hover {
+      background: #1e293b;
+      border-color: var(--accent-indigo);
+    }
+
+    /* ===== Main 2-Column 16:9 Workspace ===== */
+    .workspace {
+      max-width: 1580px;
+      margin: 0 auto;
+      padding: 16px 24px 24px;
+      display: grid;
+      grid-template-columns: 44% 56%;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .col-left, .col-right {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    /* ===== Card Base ===== */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .card-header {
+      padding: 11px 16px;
+      background: rgba(22, 31, 48, 0.55);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(99, 102, 241, 0.18);
+      color: #a5b4fc;
+      border: 1px solid rgba(99, 102, 241, 0.32);
+    }
+
+    .card-body {
+      padding: 14px 16px;
+    }
+
+    /* ===== AI Basic Act Compliance Badge ===== */
+    .ai-law-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #bae6fd;
+      background: rgba(14, 165, 233, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      white-space: nowrap;
+    }
+
+    /* ===== Left Column: Problem Panel ===== */
+    .problem-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .meta-chip {
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: var(--bg-elevated);
+      color: #cbd5e1;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .problem-desc {
+      color: var(--text-secondary);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .problem-desc strong {
+      color: var(--text-primary);
+    }
+
+    .problem-io {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .io-box {
+      background: var(--bg-code);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #cbd5e1;
+    }
+
+    .io-box span {
+      display: block;
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    /* ===== Left Column: Preset Buttons & Code Editor ===== */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 12px 16px 0;
+    }
+
+    .preset-btn {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .preset-btn.active {
+      background: rgba(99, 102, 241, 0.14);
+      border-color: var(--accent-indigo);
+      color: var(--text-primary);
+      box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.25);
+    }
+
+    .preset-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 3px;
+    }
+
+    .preset-tag {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(244, 63, 94, 0.16);
+      color: #fda4af;
+    }
+
+    .preset-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .editor-shell {
+      margin: 12px 16px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-code);
+      overflow: hidden;
+    }
+
+    .editor-topbar {
+      padding: 7px 12px;
+      background: #101726;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .window-dots {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+    .dot.r { background: #ef4444; opacity: 0.8; }
+    .dot.y { background: #f59e0b; opacity: 0.8; }
+    .dot.g { background: #10b981; opacity: 0.8; }
+
+    .editor-filename {
+      margin-left: 6px;
+      font-family: var(--font-mono);
+      color: #cbd5e1;
+    }
+
+    .editor-wrap {
+      display: flex;
+      position: relative;
+      height: 360px;
+    }
+
+    .line-numbers {
+      width: 42px;
+      padding: 12px 8px 12px 0;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.62;
+      color: #475569;
+      background: #090e18;
+      border-right: 1px solid var(--border-subtle);
+      user-select: none;
+      overflow: hidden;
+    }
+
+    #codeInput {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      padding: 12px 14px;
+      border: none;
+      outline: none;
+      resize: none;
+      background: transparent;
+      color: #e2e8f0;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.62;
+      tab-size: 4;
+      white-space: pre;
+      overflow: auto;
+    }
+
+    .editor-footer {
+      padding: 11px 16px;
+      background: rgba(22, 31, 48, 0.45);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .status-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 20px;
+      border-radius: var(--radius-sm);
+      border: none;
+      background: linear-gradient(135deg, var(--accent-indigo), var(--accent-blue));
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(99, 102, 241, 0.5);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+
+    .btn-primary.loading .spinner {
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ===== Right Column Top Banner ===== */
+    .report-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 2px 0;
+    }
+
+    .report-heading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .report-heading h2 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .engine-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    /* ===== Step 1: AST Diagnosis ===== */
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    .defect-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #fecdd3;
+      background: rgba(244, 63, 94, 0.14);
+      border: 1px solid rgba(244, 63, 94, 0.36);
+    }
+
+    .defect-tag.secondary {
+      color: #fed7aa;
+      background: rgba(251, 146, 60, 0.13);
+      border-color: rgba(251, 146, 60, 0.34);
+    }
+
+    .ast-summary {
+      font-size: 13.5px;
+      color: var(--text-primary);
+      background: var(--bg-elevated);
+      border-left: 3px solid var(--status-danger);
+      padding: 9px 12px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    }
+
+    .ast-suspect-line {
+      margin-top: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #fca5a5;
+      background: rgba(244, 63, 94, 0.08);
+      border: 1px dashed rgba(244, 63, 94, 0.32);
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+    }
+
+    .ast-suspect-line .ln {
+      color: var(--text-muted);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    /* ===== Step 2: Counterexample Table ===== */
+    .ce-grid {
+      display: grid;
+      grid-template-columns: 165px 1fr;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .maze-preview-box {
+      background: var(--bg-code);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+
+    .maze-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .maze-visual {
+      display: grid;
+      grid-template-columns: repeat(3, 28px);
+      gap: 4px;
+    }
+
+    .maze-cell {
+      width: 28px;
+      height: 28px;
+      border-radius: 5px;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .maze-cell.path {
+      background: rgba(59, 130, 246, 0.22);
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      color: #dbeafe;
+    }
+
+    .maze-cell.wall {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #64748b;
+    }
+
+    .maze-cell.start {
+      background: rgba(16, 185, 129, 0.25);
+      border: 1px solid rgba(16, 185, 129, 0.65);
+      color: #6ee7b7;
+    }
+
+    .maze-cell.end {
+      background: rgba(99, 102, 241, 0.3);
+      border: 1px solid rgba(129, 140, 248, 0.75);
+      color: #e0e7ff;
+    }
+
+    .ce-table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      font-size: 12.5px;
+    }
+
+    .ce-table th, .ce-table td {
+      padding: 8px 11px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: top;
+    }
+
+    .ce-table tr:last-child th, .ce-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .ce-table th {
+      width: 112px;
+      background: rgba(22, 31, 48, 0.65);
+      color: var(--text-secondary);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .ce-table td {
+      background: var(--bg-code);
+      color: var(--text-primary);
+    }
+
+    .mono-inline {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #93c5fd;
+      white-space: pre-wrap;
+    }
+
+    .expected-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: #34d399;
+    }
+
+    .fail-reason {
+      color: #fda4af;
+      font-weight: 500;
+    }
+
+    /* ===== Step 3: Progressive Spoiler-Free Hints ===== */
+    .hint-policy-note {
+      font-size: 11px;
+      color: #a5b4fc;
+      background: rgba(99, 102, 241, 0.12);
+      border: 1px solid rgba(99, 102, 241, 0.25);
+      padding: 2px 8px;
+      border-radius: 5px;
+    }
+
+    .hint-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hint-item {
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      overflow: hidden;
+      transition: border-color 0.2s ease, opacity 0.2s ease;
+    }
+
+    .hint-item.locked {
+      opacity: 0.6;
+      background: rgba(15, 22, 35, 0.7);
+    }
+
+    .hint-item.unlocked {
+      border-color: rgba(99, 102, 241, 0.45);
+    }
+
+    .hint-trigger {
+      width: 100%;
+      padding: 9px 13px;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      text-align: left;
+    }
+
+    .hint-item.locked .hint-trigger {
+      cursor: not-allowed;
+      color: var(--text-muted);
+    }
+
+    .hint-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hint-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(34, 211, 238, 0.14);
+      color: #67e8f9;
+    }
+
+    .hint-item.locked .hint-badge {
+      background: rgba(100, 116, 139, 0.2);
+      color: var(--text-muted);
+    }
+
+    .hint-status {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .hint-item.unlocked .hint-status {
+      color: #34d399;
+    }
+
+    .hint-item.ready .hint-status {
+      color: #818cf8;
+    }
+
+    .hint-content {
+      display: none;
+      padding: 0 13px 11px 13px;
+      font-size: 13px;
+      color: #dbeafe;
+      line-height: 1.58;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      padding-top: 9px;
+      background: rgba(11, 16, 27, 0.55);
+    }
+
+    .hint-item.unlocked .hint-content {
+      display: block;
+      animation: fadeSlide 0.22s ease;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ===== Bottom Dashboard: Cumulative Weakness Profile ===== */
+    .profile-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .stat-pill {
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .stat-pill strong {
+      color: var(--accent-cyan);
+      font-family: var(--font-mono);
+    }
+
+    .btn-reset {
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border-radius: 6px;
+      background: rgba(244, 63, 94, 0.12);
+      color: #fda4af;
+      border: 1px solid rgba(244, 63, 94, 0.3);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-reset:hover {
+      background: rgba(244, 63, 94, 0.22);
+    }
+
+    .bar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 165px 1fr 78px;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .bar-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bar-track {
+      height: 11px;
+      border-radius: 999px;
+      background: #172133;
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent-indigo), var(--accent-cyan));
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .bar-row:nth-child(1) .bar-fill {
+      background: linear-gradient(90deg, #f43f5e, #fb923c);
+    }
+
+    .bar-row:nth-child(2) .bar-fill {
+      background: linear-gradient(90deg, #6366f1, #38bdf8);
+    }
+
+    .bar-metric {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .empty-profile {
+      text-align: center;
+      padding: 16px;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      border: 1px dashed var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    /* ===== Modal: API Key Config ===== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 7, 13, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 470px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+    }
+
+    .modal-body {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-code);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .form-input:focus {
+      border-color: var(--accent-indigo);
+    }
+
+    .modal-notice {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: var(--bg-elevated);
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      line-height: 1.5;
+    }
+
+    .modal-footer {
+      padding: 12px 18px;
+      background: rgba(22, 31, 48, 0.55);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .modal-actions-right {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* Responsive safeguard for smaller viewports */
+    @media (max-width: 1120px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .header-subtitle {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- ===== Top Header ===== -->
+  <header class="app-header">
+    <div class="brand-group">
+      <div class="brand-logo">
+        <div class="logo-icon" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6"></polyline>
+            <polyline points="8 6 2 12 8 18"></polyline>
+          </svg>
+        </div>
+        <span>CodeInsight</span>
+      </div>
+      <span class="badge-trl">TRL 3-4 MVP</span>
+      <span class="header-subtitle">AST · 반례 교차 검증 기반 코딩테스트 오답 진단 엔진</span>
+    </div>
+
+    <div class="header-actions">
+      <div id="modeBadge" class="mode-badge fallback" title="Gemini API 키 연동 상태">
+        <span class="mode-dot"></span>
+        <span id="modeBadgeText">오프라인 데모 폴백</span>
+      </div>
+      <button id="openApiModalBtn" class="btn-ghost" type="button">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+        </svg>
+        Gemini API 키 설정
+      </button>
+    </div>
+  </header>
+
+  <!-- ===== Main 2-Column Workspace ===== -->
+  <main class="workspace">
+    <!-- Left Column: Problem & Code Editor -->
+    <section class="col-left">
+      <!-- Fixed Problem Card -->
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="step-pill">PROBLEM</span>
+            <span>BFS 미로 최단거리 탐색</span>
+          </div>
+          <span class="meta-chip">Python 3 · BFS</span>
+        </div>
+        <div class="card-body">
+          <div class="problem-meta">
+            <span class="meta-chip">크기: N × M (2 ≤ N, M ≤ 100)</span>
+            <span class="meta-chip">1: 이동 가능 / 0: 벽</span>
+            <span class="meta-chip">경로: (0, 0) → (N-1, M-1)</span>
+          </div>
+          <p class="problem-desc">
+            <strong>N × M</strong> 크기의 직사각형 미로가 주어집니다. <strong>1</strong>은 이동할 수 있는 칸, <strong>0</strong>은 이동할 수 없는 벽을 의미합니다.
+            시작 위치 <strong>(0, 0)</strong>에서 도착 위치 <strong>(N-1, M-1)</strong>까지 상하좌우 인접 칸으로 이동할 때 지나야 하는 <strong>최소 칸 수</strong>(시작·도착 칸 포함)를 반환하세요. 도달할 수 없으면 <strong>-1</strong>을 반환합니다.
+          </p>
+          <div class="problem-io">
+            <div class="io-box">
+              <span>예시 입력 (N=3, M=3)</span>
+              grid = [[1,1,0], [1,1,1], [0,1,1]]
+            </div>
+            <div class="io-box">
+              <span>기대 출력</span>
+              5 (최단 이동 칸 수)
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Wrong Answer Presets & Code Editor Card -->
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="step-pill">INPUT</span>
+            <span>제출 오답 코드 (원클릭 프리셋 시연)</span>
+          </div>
+          <span class="status-hint">직접 수정 가능</span>
+        </div>
+
+        <div class="preset-grid">
+          <button type="button" class="preset-btn active" id="presetABtn" data-preset="A">
+            <div class="preset-label">
+              <span>프리셋 A · 방문처리 지연</span>
+              <span class="preset-tag">TLE</span>
+            </div>
+            <div class="preset-sub">큐에서 꺼낼 때 visited 체크 → 중복방문/시간초과</div>
+          </button>
+
+          <button type="button" class="preset-btn" id="presetBBtn" data-preset="B">
+            <div class="preset-label">
+              <span>프리셋 B · 격자 경계 초과</span>
+              <span class="preset-tag">IndexError</span>
+            </div>
+            <div class="preset-sub">0 &lt;= nx &lt;= N 범위 오기입 → 런타임 예외 발생</div>
+          </button>
+        </div>
+
+        <div class="editor-shell">
+          <div class="editor-topbar">
+            <div class="window-dots">
+              <span class="dot r"></span>
+              <span class="dot y"></span>
+              <span class="dot g"></span>
+              <span class="editor-filename">solution.py</span>
+            </div>
+            <span>UTF-8 · Spaces: 4</span>
+          </div>
+          <div class="editor-wrap">
+            <div class="line-numbers" id="lineNumbers">1</div>
+            <textarea id="codeInput" spellcheck="false" aria-label="오답 코드 입력"></textarea>
+          </div>
+        </div>
+
+        <div class="editor-footer">
+          <span id="analyzeStatusText" class="status-hint">프리셋 A가 로드되었습니다. 버튼을 눌러 분석을 실행하세요.</span>
+          <button type="button" id="analyzeBtn" class="btn-primary">
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="analyzeBtnLabel">오답 분석 실행</span>
+          </button>
+        </div>
+      </article>
+    </section>
+
+    <!-- Right Column: 3-Step Verification & Cumulative Profile -->
+    <section class="col-right">
+      <div class="report-toolbar">
+        <div class="report-heading">
+          <h2>3단계 교차 검증 리포트</h2>
+          <span class="ai-law-badge">※ 생성형 AI 기반 분석 결과</span>
+        </div>
+        <span id="engineMeta" class="engine-meta">Ready · Preset A 초기 샘플</span>
+      </div>
+
+      <!-- Step 1: AST Structural Diagnosis -->
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="step-pill">1단계</span>
+            <span>AST 구조 진단</span>
+          </div>
+          <span class="ai-law-badge">※ 생성형 AI 기반 분석 결과</span>
+        </div>
+        <div class="card-body">
+          <div id="astTags" class="tag-row"></div>
+          <div id="astSummary" class="ast-summary"></div>
+          <div id="astSuspectLine" class="ast-suspect-line"></div>
+        </div>
+      </article>
+
+      <!-- Step 2: Verification Counterexample -->
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="step-pill">2단계</span>
+            <span>검증 반례</span>
+          </div>
+          <span class="ai-law-badge">※ 생성형 AI 기반 분석 결과</span>
+        </div>
+        <div class="card-body">
+          <div class="ce-grid">
+            <div class="maze-preview-box">
+              <div class="maze-label">3×3 검증 격자 시각화</div>
+              <div id="mazeVisual" class="maze-visual"></div>
+              <div class="maze-label" style="font-size:10.5px;">초록: 시작 · 보라: 도착</div>
+            </div>
+            <table class="ce-table">
+              <tbody>
+                <tr>
+                  <th>테스트 입력</th>
+                  <td><div id="ceInput" class="mono-inline"></div></td>
+                </tr>
+                <tr>
+                  <th>기대 출력</th>
+                  <td><span id="ceExpected" class="expected-val"></span></td>
+                </tr>
+                <tr>
+                  <th>예상 실패 원인</th>
+                  <td><span id="ceFailure" class="fail-reason"></span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+
+      <!-- Step 3: Spoiler-Free Progressive Hints -->
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="step-pill">3단계</span>
+            <span>스포일러 방지 힌트</span>
+            <span class="hint-policy-note">완성 정답 코드 미노출</span>
+          </div>
+          <span class="ai-law-badge">※ 생성형 AI 기반 분석 결과</span>
+        </div>
+        <div class="card-body">
+          <div id="hintStack" class="hint-stack"></div>
+        </div>
+      </article>
+
+      <!-- Bottom Dashboard: Cumulative Weakness Profile -->
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="step-pill">DATA</span>
+            <span>누적 약점 데이터 프로파일</span>
+          </div>
+          <div class="profile-stats">
+            <span class="stat-pill">누적 분석 <strong id="totalRunsCount">0</strong>회</span>
+            <button type="button" id="resetProfileBtn" class="btn-reset">초기화</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="weaknessChart" class="bar-list"></div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- ===== Modal: Gemini API Key Setup ===== -->
+  <div id="apiModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
+    <div class="modal-card">
+      <div class="card-header">
+        <div class="card-title" id="apiModalTitle">Gemini API 키 설정</div>
+        <button type="button" id="closeApiModalBtn" class="btn-ghost" style="padding:3px 9px;">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="apiKeyInput">Google AI Studio API Key</label>
+          <input id="apiKeyInput" type="password" class="form-input" placeholder="AIzaSy..." autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label for="modelNameInput">Gemini 모델명 (상단 변수 GEMINI_MODEL 연동)</label>
+          <input id="modelNameInput" type="text" class="form-input" />
+        </div>
+        <div class="modal-notice">
+          • API 키는 소스 코드에 하드코딩되지 않으며, 현재 브라우저의 <strong>localStorage</strong>에만 임시 저장됩니다.<br />
+          • 키가 비어 있거나 호출 오류(429/CORS/네트워크 장애) 발생 시, 발표가 중단되지 않도록 즉시 <strong>오프라인 데모 폴백</strong>으로 자동 전환됩니다.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="clearApiKeyBtn" class="btn-reset">키 삭제 (오프라인)</button>
+        <div class="modal-actions-right">
+          <button type="button" id="cancelApiModalBtn" class="btn-ghost">취소</button>
+          <button type="button" id="saveApiKeyBtn" class="btn-primary" style="padding:7px 14px;">저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+     * 1. Gemini API 설정 (모델명만 쉽게 교체 가능하도록 최상단 분리)
+     * ========================================================================= */
+    let GEMINI_MODEL = "gemini-3.5-flash-lite"; // 필요 시 'gemini-3.8-flash' 또는 'gemini-2.5-flash' 등으로 변경
+
+    const STORAGE_KEYS = {
+      API_KEY: "codeinsight_gemini_api_key",
+      MODEL: "codeinsight_gemini_model",
+      PROFILE: "codeinsight_weakness_profile_v1"
+    };
+
+    /* =========================================================================
+     * 2. 오답 프리셋 코드 & 정교한 오프라인 데모 폴백 데이터
+     * ========================================================================= */
+    const PRESETS = {
+      A: {
+        id: "A",
+        name: "프리셋 A (방문처리 지연)",
+        code: `from collections import deque
+
+def solve(N, M, grid):
+    visited = [[False] * M for _ in range(N)]
+    q = deque([(0, 0, 1)])
+    dx = [-1, 1, 0, 0]
+    dy = [0, 0, -1, 1]
+
+    while q:
+        x, y, dist = q.popleft()
+        if x == N - 1 and y == M - 1:
+            return dist
+
+        visited[x][y] = True
+
+        for i in range(4):
+            nx, ny = x + dx[i], y + dy[i]
+            if 0 <= nx < N and 0 <= ny < M:
+                if grid[nx][ny] == 1 and not visited[nx][ny]:
+                    q.append((nx, ny, dist + 1))
+    return -1`,
+        fallbackResult: {
+          tags: ["방문처리 지연", "중복 큐 삽입", "시간복잡도 폭발(TLE)"],
+          summary: "BFS 탐색 시 큐(Queue)에 노드를 삽입할 때가 아니라 꺼낼 때(popleft 이후) visited를 갱신하여, 동일 좌표가 여러 경로에서 중복 삽입되는 구조적 결함이 감지되었습니다.",
+          suspectLine: "Line 14 · visited[x][y] = True  (q.popleft() 직후 배치)",
+          counterexample: {
+            grid: [
+              [1, 1, 1],
+              [1, 1, 1],
+              [1, 1, 1]
+            ],
+            inputText: "N = 3, M = 3\ngrid = [[1,1,1], [1,1,1], [1,1,1]]",
+            expectedOutput: "5 (최단 이동 칸 수)",
+            failureCause: "같은 레벨의 인접 노드가 (1,1)을 중복으로 큐에 추가함 → 격자 크기가 100×100에 가까워질수록 큐 크기가 지수적(O(2^(N+M)))으로 팽창해 시간초과(TLE) 및 메모리 초과 발생"
+          },
+          hints: [
+            {
+              stage: "1단계 · 사고 방향",
+              text: "BFS에서 visited 배열의 핵심 역할은 '이미 탐색을 마친 칸'을 기록하는 것뿐만 아니라, '이미 대기열(Queue)에 예약된 칸'이 다시 들어오지 못하게 막는 것입니다."
+            },
+            {
+              stage: "2단계 · 반례 확인 유도",
+              text: "3×3 모두 1인 격자에서 (0,0) 다음 레벨인 (0,1)과 (1,0)이 큐에 들어갔다고 가정해 보세요. (0,1)을 꺼낼 때 (1,1)이 큐에 들어가는데, 아직 (1,1)의 visited는 False입니다. 바로 직후 (1,0)을 꺼낼 때 어떤 일이 벌어질지 손으로 추적해 보세요."
+            },
+            {
+              stage: "3단계 · 핵심 수정 로직",
+              text: "시작점 (0,0)은 큐에 넣기 전에 미리 방문 표시를 하고, 4방향 탐색 반복문 내부에서 q.append()를 호출하는 시점과 동시에 visited[nx][ny]를 True로 갱신하도록 방문 처리 위치를 이동하세요."
+            }
+          ]
+        }
+      },
+      B: {
+        id: "B",
+        name: "프리셋 B (격자 경계 초과)",
+        code: `from collections import deque
+
+def solve(N, M, grid):
+    visited = [[False] * M for _ in range(N)]
+    visited[0][0] = True
+    q = deque([(0, 0, 1)])
+    dx = [-1, 1, 0, 0]
+    dy = [0, 0, -1, 1]
+
+    while q:
+        x, y, dist = q.popleft()
+        if x == N - 1 and y == M - 1:
+            return dist
+
+        for i in range(4):
+            nx, ny = x + dx[i], y + dy[i]
+            if 0 <= nx <= N and 0 <= ny <= M:
+                if grid[nx][ny] == 1 and not visited[nx][ny]:
+                    visited[nx][ny] = True
+                    q.append((nx, ny, dist + 1))
+    return -1`,
+        fallbackResult: {
+          tags: ["경계값 초과(Off-by-One)", "인덱스 범위 오류", "런타임 예외(IndexError)"],
+          summary: "0-indexed 2차원 배열의 유효 인덱스 상한은 N-1, M-1임에도 비교 연산자에 등호(<=)를 포함해 격자 바깥 메모리에 접근하는 경계 조건 결함이 감지되었습니다.",
+          suspectLine: "Line 17 · if 0 <= nx <= N and 0 <= ny <= M:",
+          counterexample: {
+            grid: [
+              [1, 1, 0],
+              [0, 1, 1],
+              [0, 0, 1]
+            ],
+            inputText: "N = 3, M = 3\ngrid = [[1,1,0], [0,1,1], [0,0,1]]",
+            expectedOutput: "5 (최단 이동 칸 수)",
+            failureCause: "좌표 (1,2)에서 오른쪽 이동 시 ny = 3이 되지만 '0 <= ny <= 3' 조건을 통과함 → 직후 grid[1][3] 참조 시 IndexError: list index out of range 예외로 즉시 종료"
+          },
+          hints: [
+            {
+              stage: "1단계 · 사고 방향",
+              text: "파이썬 리스트는 0번 인덱스부터 시작합니다. 길이가 N인 리스트에서 유효하게 접근할 수 있는 마지막 인덱스 번호가 무엇인지 다시 점검해 보세요."
+            },
+            {
+              stage: "2단계 · 반례 확인 유도",
+              text: "3×3 격자에서 현재 좌표가 (1, 2)일 때 오른쪽(dy = +1)으로 이동하면 ny는 3이 됩니다. 작성하신 if 조건식이 ny = 3을 참(True)으로 평가하는지 거짓(False)으로 평가하는지 확인해 보세요."
+            },
+            {
+              stage: "3단계 · 핵심 수정 로직",
+              text: "행과 열의 상한 경계 조건에서 N과 M을 포함하지 않도록 비교 연산자를 '<=' 대신 미만('<')으로 수정하여, 인덱스 범위를 0 이상 N 미만(및 M 미만)으로 엄격히 제한하세요."
+            }
+          ]
+        }
+      },
+      GENERIC: {
+        id: "GENERIC",
+        name: "사용자 정의 코드 진단",
+        fallbackResult: {
+          tags: ["탐색 조건 점검 필요", "경계/방문 로직 검증"],
+          summary: "BFS 격자 탐색 구조에서 방문 배열 갱신 시점 또는 경계·도착 조건의 논리적 일관성을 점검할 필요가 감지되었습니다.",
+          suspectLine: "AST 정적 분석 · BFS 루프 내부 조건문 및 큐 연산 구간",
+          counterexample: {
+            grid: [
+              [1, 1, 0],
+              [1, 1, 1],
+              [0, 1, 1]
+            ],
+            inputText: "N = 3, M = 3\ngrid = [[1,1,0], [1,1,1], [0,1,1]]",
+            expectedOutput: "5 (최단 이동 칸 수)",
+            failureCause: "격자 경계 초과, 방문 상태 미갱신 또는 거리 누적 누락 시 오답(-1/과다 출력) 또는 런타임 예외가 발생할 수 있음"
+          },
+          hints: [
+            {
+              stage: "1단계 · 사고 방향",
+              text: "BFS 최단거리 구현의 3대 핵심 불변식(유효 범위 0 <= nx < N, 큐 삽입 직후 방문 체크, 시작 칸 포함 거리 1 초기화)이 코드에 모두 지켜졌는지 점검해 보세요."
+            },
+            {
+              stage: "2단계 · 반례 확인 유도",
+              text: "3×3 작은 격자에서 시작점 (0,0)부터 인접 칸으로 이동할 때 큐에 들어가는 좌표와 거리(dist)의 변화를 3단계만 직접 적어 보며 예상과 다른 지점을 찾아보세요."
+            },
+            {
+              stage: "3단계 · 핵심 수정 로직",
+              text: "1) 인덱스 상한을 미만('<')으로 고정하고, 2) q.append()와 동시에 visited를 갱신하며, 3) 도착 좌표 (N-1, M-1) 도달 시 즉시 dist를 반환하는지 확인하세요."
+            }
+          ]
+        }
+      }
+    };
+
+    /* =========================================================================
+     * 3. DOM 요소 참조 & 상태 관리
+     * ========================================================================= */
+    const els = {
+      modeBadge: document.getElementById("modeBadge"),
+      modeBadgeText: document.getElementById("modeBadgeText"),
+      openApiModalBtn: document.getElementById("openApiModalBtn"),
+      apiModal: document.getElementById("apiModal"),
+      closeApiModalBtn: document.getElementById("closeApiModalBtn"),
+      cancelApiModalBtn: document.getElementById("cancelApiModalBtn"),
+      saveApiKeyBtn: document.getElementById("saveApiKeyBtn"),
+      clearApiKeyBtn: document.getElementById("clearApiKeyBtn"),
+      apiKeyInput: document.getElementById("apiKeyInput"),
+      modelNameInput: document.getElementById("modelNameInput"),
+
+      presetABtn: document.getElementById("presetABtn"),
+      presetBBtn: document.getElementById("presetBBtn"),
+      codeInput: document.getElementById("codeInput"),
+      lineNumbers: document.getElementById("lineNumbers"),
+      analyzeBtn: document.getElementById("analyzeBtn"),
+      analyzeBtnLabel: document.getElementById("analyzeBtnLabel"),
+      analyzeStatusText: document.getElementById("analyzeStatusText"),
+
+      engineMeta: document.getElementById("engineMeta"),
+      astTags: document.getElementById("astTags"),
+      astSummary: document.getElementById("astSummary"),
+      astSuspectLine: document.getElementById("astSuspectLine"),
+      mazeVisual: document.getElementById("mazeVisual"),
+      ceInput: document.getElementById("ceInput"),
+      ceExpected: document.getElementById("ceExpected"),
+      ceFailure: document.getElementById("ceFailure"),
+      hintStack: document.getElementById("hintStack"),
+
+      totalRunsCount: document.getElementById("totalRunsCount"),
+      weaknessChart: document.getElementById("weaknessChart"),
+      resetProfileBtn: document.getElementById("resetProfileBtn")
+    };
+
+    let activePresetId = "A";
+    let unlockedHintStep = 0; // 0: 아직 안 열림, 1: 1단계 열림, 2: 2단계 열림, 3: 3단계 열림
+
+    /* =========================================================================
+     * 4. 유틸리티 함수
+     * ========================================================================= */
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function getStoredApiKey() {
+      return (localStorage.getItem(STORAGE_KEYS.API_KEY) || "").trim();
+    }
+
+    function loadStoredModel() {
+      const saved = (localStorage.getItem(STORAGE_KEYS.MODEL) || "").trim();
+      if (saved) GEMINI_MODEL = saved;
+    }
+
+    function setModeBadge(isLive, detailText) {
+      if (isLive) {
+        els.modeBadge.className = "mode-badge live";
+        els.modeBadgeText.textContent = detailText || "Live API";
+      } else {
+        els.modeBadge.className = "mode-badge fallback";
+        els.modeBadgeText.textContent = detailText || "오프라인 데모 폴백";
+      }
+    }
+
+    function updateLineNumbers() {
+      const lines = els.codeInput.value.split("\n").length;
+      let html = "";
+      for (let i = 1; i <= lines; i++) {
+        html += i + "\n";
+      }
+      els.lineNumbers.textContent = html;
+    }
+
+    /* =========================================================================
+     * 5. 누적 약점 데이터 프로파일 (localStorage)
+     * ========================================================================= */
+    function loadProfile() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.PROFILE);
+        if (!raw) return { totalRuns: 0, tagCounts: {} };
+        const parsed = JSON.parse(raw);
+        return {
+          totalRuns: Number(parsed.totalRuns) || 0,
+          tagCounts: parsed.tagCounts && typeof parsed.tagCounts === "object" ? parsed.tagCounts : {}
+        };
+      } catch {
+        return { totalRuns: 0, tagCounts: {} };
+      }
+    }
+
+    function saveProfile(profile) {
+      localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
+    }
+
+    function recordWeakness(tags) {
+      const profile = loadProfile();
+      profile.totalRuns += 1;
+      (tags || []).slice(0, 3).forEach((tag) => {
+        const cleanTag = String(tag).trim();
+        if (!cleanTag) return;
+        profile.tagCounts[cleanTag] = (profile.tagCounts[cleanTag] || 0) + 1;
+      });
+      saveProfile(profile);
+      renderWeaknessProfile();
+    }
+
+    function renderWeaknessProfile() {
+      const profile = loadProfile();
+      els.totalRunsCount.textContent = profile.totalRuns;
+
+      const entries = Object.entries(profile.tagCounts).sort((a, b) => b[1] - a[1]);
+      if (entries.length === 0) {
+        els.weaknessChart.innerHTML = `
+          <div class="empty-profile">
+            아직 누적된 오답 진단 데이터가 없습니다. 좌측에서 <strong>[오답 분석 실행]</strong>을 눌러 프로파일을 축적해 보세요.
+          </div>
+        `;
+        return;
+      }
+
+      const totalTagOccurrences = entries.reduce((acc, [, count]) => acc + count, 0);
+      const topEntries = entries.slice(0, 5);
+
+      els.weaknessChart.innerHTML = topEntries
+        .map(([tag, count]) => {
+          const pct = Math.round((count / totalTagOccurrences) * 100);
+          return `
+            <div class="bar-row">
+              <div class="bar-name" title="${escapeHtml(tag)}">${escapeHtml(tag)}</div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width: ${Math.max(pct, 6)}%"></div>
+              </div>
+              <div class="bar-metric">${pct}% (${count}회)</div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    /* =========================================================================
+     * 6. 3단계 교차 검증 결과 렌더링
+     * ========================================================================= */
+    function renderMazeGrid(grid) {
+      const safeGrid =
+        Array.isArray(grid) && grid.length === 3 && grid.every((r) => Array.isArray(r) && r.length === 3)
+          ? grid
+          : [
+              [1, 1, 1],
+              [1, 1, 1],
+              [1, 1, 1]
+            ];
+
+      let cellsHtml = "";
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          const val = Number(safeGrid[r][c]) === 1 ? 1 : 0;
+          let cls = val === 1 ? "path" : "wall";
+          let label = String(val);
+          if (r === 0 && c === 0) {
+            cls = "start";
+            label = "S";
+          } else if (r === 2 && c === 2) {
+            cls = "end";
+            label = "E";
+          }
+          cellsHtml += `<div class="maze-cell ${cls}" title="(${r},${c}) = ${val}">${label}</div>`;
+        }
+      }
+      els.mazeVisual.innerHTML = cellsHtml;
+    }
+
+    function renderHints(hints) {
+      unlockedHintStep = 0;
+      const safeHints = Array.isArray(hints) && hints.length >= 3 ? hints.slice(0, 3) : PRESETS.A.fallbackResult.hints;
+
+      function draw() {
+        els.hintStack.innerHTML = safeHints
+          .map((item, idx) => {
+            const stepNum = idx + 1;
+            const isUnlocked = stepNum <= unlockedHintStep;
+            const isNextReady = stepNum === unlockedHintStep + 1;
+            const stateClass = isUnlocked ? "unlocked" : isNextReady ? "ready" : "locked";
+
+            let statusText = "이전 단계 확인 후 잠금 해제";
+            if (isUnlocked) statusText = "열람 완료 ✓";
+            else if (isNextReady) statusText = "클릭하여 열기 🔓";
+
+            const stageTitle = item.stage || `${stepNum}단계 힌트`;
+            return `
+              <div class="hint-item ${stateClass}">
+                <button type="button" class="hint-trigger" data-step="${stepNum}" ${!isUnlocked && !isNextReady ? "disabled" : ""}>
+                  <span class="hint-left">
+                    <span class="hint-badge">STEP ${stepNum}</span>
+                    <span>${escapeHtml(stageTitle)}</span>
+                  </span>
+                  <span class="hint-status">${statusText}</span>
+                </button>
+                <div class="hint-content">${escapeHtml(item.text || "")}</div>
+              </div>
+            `;
+          })
+          .join("");
+
+        els.hintStack.querySelectorAll(".hint-trigger").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const step = Number(btn.dataset.step);
+            if (step === unlockedHintStep + 1) {
+              unlockedHintStep = step;
+              draw();
+            }
+          });
+        });
+      }
+
+      draw();
+    }
+
+    function renderAnalysisResult(result, metaLabel) {
+      // 1단계: AST 구조 진단
+      const tags = Array.isArray(result.tags) && result.tags.length > 0 ? result.tags : ["구조 결함 감지"];
+      els.astTags.innerHTML = tags
+        .map((t, idx) => `<span class="defect-tag ${idx > 0 ? "secondary" : ""}"># ${escapeHtml(t)}</span>`)
+        .join("");
+      els.astSummary.textContent = result.summary || "구조적 결함이 감지되었습니다.";
+      els.astSuspectLine.innerHTML = `<span class="ln">AST POINT</span><span>${escapeHtml(result.suspectLine || "탐색 루프 핵심 구간")}</span>`;
+
+      // 2단계: 검증 반례
+      const ce = result.counterexample || {};
+      renderMazeGrid(ce.grid);
+      els.ceInput.textContent = ce.inputText || "N = 3, M = 3\ngrid = [[1,1,1], [1,1,1], [1,1,1]]";
+      els.ceExpected.textContent = ce.expectedOutput || "5";
+      els.ceFailure.textContent = ce.failureCause || "예상치 못한 런타임 오류 또는 시간 초과 발생";
+
+      // 3단계: 스포일러 방지 힌트
+      renderHints(result.hints);
+
+      // 메타 텍스트
+      els.engineMeta.textContent = metaLabel;
+    }
+
+    /* =========================================================================
+     * 7. 오프라인 정적 휴리스틱 폴백 판별 + Gemini REST API 호출
+     * ========================================================================= */
+    function detectFallbackResult(code) {
+      const normalized = code.replace(/\s+/g, " ");
+      // 경계 조건에 <= N 또는 <= M 패턴이 있으면 프리셋 B 진단 적용
+      if (/<=\s*N\b|<=\s*n\b|<=\s*M\b|<=\s*m\b/.test(normalized)) {
+        return { data: PRESETS.B.fallbackResult, label: "Fallback Engine · 경계조건 AST 패턴 매칭" };
+      }
+      // popleft 이후 visited[x][y] = True 패턴이 있으면 프리셋 A 진단 적용
+      if (/popleft\s*\(\)/.test(normalized) && /visited\[x\]\[y\]\s*=\s*True/.test(normalized)) {
+        return { data: PRESETS.A.fallbackResult, label: "Fallback Engine · 방문처리 지연 AST 패턴 매칭" };
+      }
+      // 프리셋 선택 상태 기반 보조 매칭
+      if (activePresetId === "A" || activePresetId === "B") {
+        return {
+          data: PRESETS[activePresetId].fallbackResult,
+          label: `Fallback Engine · 프리셋 ${activePresetId} 정밀 데모`
+        };
+      }
+      return { data: PRESETS.GENERIC.fallbackResult, label: "Fallback Engine · 일반 BFS 구조 분석" };
+    }
+
+    async function callGeminiAPI(apiKey, code) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        GEMINI_MODEL
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      const prompt = `당신은 코딩테스트 오답 진단 엔진 'CodeInsight'입니다.
+문제: N×M 미로 최단거리 BFS (1은 이동 가능, 0은 벽, (0,0) -> (N-1,M-1) 최단 이동 칸 수 반환, 불가 시 -1).
+아래 학생의 오답 파이썬 코드를 분석해 반드시 지정된 JSON 스키마로만 응답하세요.
+규칙:
+1) 한국어로 작성할 것.
+2) 절대 완성된 정답 코드 전체를 작성하거나 노출하지 말 것 (스포일러 방지 원칙).
+3) counterexample.grid는 반드시 3x3 정수(0 또는 1) 2차원 배열로 반환할 것.
+4) tags는 핵심 결함 태그 2~3개(간결한 명사구, 예: "방문처리 지연", "경계값 초과(Off-by-One)").
+5) hints는 정확히 3단계 배열: 1단계(사고 방향), 2단계(반례 확인 유도), 3단계(핵심 수정 로직 - 코드 블록 없이 개념/위치 설명만).
+
+반환 JSON 형식:
+{
+  "tags": ["태그1", "태그2"],
+  "summary": "AST 구조/경계 결함 한 줄 요약",
+  "suspectLine": "Line 번호 · 의심 코드 구문",
+  "counterexample": {
+    "grid": [[1,1,1],[1,1,1],[1,1,1]],
+    "inputText": "N = 3, M = 3\\ngrid = [[1,1,1], [1,1,1], [1,1,1]]",
+    "expectedOutput": "5",
+    "failureCause": "사용자 코드 예상 실패 원인"
+  },
+  "hints": [
+    { "stage": "1단계 · 사고 방향", "text": "..." },
+    { "stage": "2단계 · 반례 확인 유도", "text": "..." },
+    { "stage": "3단계 · 핵심 수정 로직", "text": "..." }
+  ]
+}
+
+[학생 제출 코드]
+${code}`;
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 14000);
+
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: "application/json"
+            }
+          })
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        const payload = await res.json();
+        const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) throw new Error("Empty Gemini response");
+
+        const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+        const parsed = JSON.parse(cleaned);
+
+        if (!parsed.tags || !parsed.summary || !parsed.counterexample || !Array.isArray(parsed.hints)) {
+          throw new Error("Invalid JSON schema");
+        }
+        return parsed;
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    async function runAnalysis() {
+      const code = els.codeInput.value.trim();
+      if (!code) {
+        els.analyzeStatusText.textContent = "분석할 코드를 입력하거나 프리셋을 선택해 주세요.";
+        return;
+      }
+
+      els.analyzeBtn.disabled = true;
+      els.analyzeBtn.classList.add("loading");
+      els.analyzeBtnLabel.textContent = "3단계 교차 검증 중...";
+      els.analyzeStatusText.textContent = "AST 결함 분석 및 검증 반례를 생성하고 있습니다...";
+
+      const apiKey = getStoredApiKey();
+      const timestamp = new Date().toLocaleTimeString("ko-KR", { hour12: false });
+
+      if (apiKey) {
+        try {
+          const aiResult = await callGeminiAPI(apiKey, code);
+          setModeBadge(true, "Live API");
+          renderAnalysisResult(aiResult, `Live API (${GEMINI_MODEL}) · ${timestamp}`);
+          recordWeakness(aiResult.tags);
+          els.analyzeStatusText.textContent = `Gemini Live API(${GEMINI_MODEL}) 분석이 완료되었습니다.`;
+        } catch (err) {
+          // 에러 팝업으로 멈추지 않고 즉시 오프라인 데모 폴백 전환
+          console.warn("[CodeInsight] Live API 호출 실패 -> 오프라인 데모 폴백 전환:", err);
+          setModeBadge(false, "오프라인 데모 폴백");
+          const fallback = detectFallbackResult(code);
+          renderAnalysisResult(fallback.data, `${fallback.label} · ${timestamp}`);
+          recordWeakness(fallback.data.tags);
+          els.analyzeStatusText.textContent = "API 응답 지연/오류로 오프라인 데모 엔진으로 자동 폴백되었습니다.";
+        }
+      } else {
+        // 키 미입력 시 자연스러운 분석 시뮬레이션 후 오프라인 데모 렌더링
+        await new Promise((r) => setTimeout(r, 380));
+        setModeBadge(false, "오프라인 데모 폴백");
+        const fallback = detectFallbackResult(code);
+        renderAnalysisResult(fallback.data, `${fallback.label} · ${timestamp}`);
+        recordWeakness(fallback.data.tags);
+        els.analyzeStatusText.textContent = "오프라인 데모 폴백 엔진으로 3단계 교차 검증이 완료되었습니다.";
+      }
+
+      els.analyzeBtn.disabled = false;
+      els.analyzeBtn.classList.remove("loading");
+      els.analyzeBtnLabel.textContent = "오답 분석 실행";
+    }
+
+    /* =========================================================================
+     * 8. 프리셋 전환 & 이벤트 바인딩
+     * ========================================================================= */
+    function selectPreset(presetId) {
+      activePresetId = presetId;
+      els.presetABtn.classList.toggle("active", presetId === "A");
+      els.presetBBtn.classList.toggle("active", presetId === "B");
+      els.codeInput.value = PRESETS[presetId].code;
+      updateLineNumbers();
+      els.analyzeStatusText.textContent = `${PRESETS[presetId].name} 로드 완료 · [오답 분석 실행]을 클릭하세요.`;
+    }
+
+    els.presetABtn.addEventListener("click", () => selectPreset("A"));
+    els.presetBBtn.addEventListener("click", () => selectPreset("B"));
+
+    els.codeInput.addEventListener("input", updateLineNumbers);
+    els.codeInput.addEventListener("scroll", () => {
+      els.lineNumbers.scrollTop = els.codeInput.scrollTop;
+    });
+    els.codeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const start = els.codeInput.selectionStart;
+        const end = els.codeInput.selectionEnd;
+        els.codeInput.value = els.codeInput.value.substring(0, start) + "    " + els.codeInput.value.substring(end);
+        els.codeInput.selectionStart = els.codeInput.selectionEnd = start + 4;
+        updateLineNumbers();
+      }
+    });
+
+    els.analyzeBtn.addEventListener("click", runAnalysis);
+
+    els.resetProfileBtn.addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEYS.PROFILE);
+      renderWeaknessProfile();
+      els.analyzeStatusText.textContent = "누적 약점 데이터 프로파일이 초기화되었습니다.";
+    });
+
+    // API Key 모달 제어
+    function openApiModal() {
+      els.apiKeyInput.value = getStoredApiKey();
+      els.modelNameInput.value = GEMINI_MODEL;
+      els.apiModal.classList.add("open");
+    }
+
+    function closeApiModal() {
+      els.apiModal.classList.remove("open");
+    }
+
+    els.openApiModalBtn.addEventListener("click", openApiModal);
+    els.closeApiModalBtn.addEventListener("click", closeApiModal);
+    els.cancelApiModalBtn.addEventListener("click", closeApiModal);
+    els.apiModal.addEventListener("click", (e) => {
+      if (e.target === els.apiModal) closeApiModal();
+    });
+
+    els.saveApiKeyBtn.addEventListener("click", () => {
+      const key = els.apiKeyInput.value.trim();
+      const model = els.modelNameInput.value.trim();
+
+      if (model) {
+        GEMINI_MODEL = model;
+        localStorage.setItem(STORAGE_KEYS.MODEL, model);
+      }
+
+      if (key) {
+        localStorage.setItem(STORAGE_KEYS.API_KEY, key);
+        setModeBadge(true, "Live API");
+        els.analyzeStatusText.textContent = `Gemini API 키 저장 완료 (모델: ${GEMINI_MODEL}).`;
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.API_KEY);
+        setModeBadge(false, "오프라인 데모 폴백");
+        els.analyzeStatusText.textContent = "API 키가 비어 있어 오프라인 데모 폴백 모드로 동작합니다.";
+      }
+      closeApiModal();
+    });
+
+    els.clearApiKeyBtn.addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEYS.API_KEY);
+      els.apiKeyInput.value = "";
+      setModeBadge(false, "오프라인 데모 폴백");
+      els.analyzeStatusText.textContent = "저장된 API 키를 삭제하고 오프라인 데모 모드로 전환했습니다.";
+      closeApiModal();
+    });
+
+    /* =========================================================================
+     * 9. 초기 화면 세팅 (열자마자 빈 화면이 보이지 않도록 프리셋 A 준비)
+     * ========================================================================= */
+    function init() {
+      loadStoredModel();
+      setModeBadge(Boolean(getStoredApiKey()));
+      selectPreset("A");
+
+      // 첫 화면에서 우측 리포트가 비어 있지 않도록 프리셋 A 진단 결과 미리 렌더링
+      renderAnalysisResult(PRESETS.A.fallbackResult, "초기 시연 뷰 · 프리셋 A (오답 분석 실행으로 실시간 갱신)");
+
+      // 누적 프로파일이 비어 있으면 시연/캡처용 1회 초기 시드 세팅 (초기화 버튼으로 언제든 리셋 가능)
+      const currentProfile = loadProfile();
+      if (currentProfile.totalRuns === 0) {
+        recordWeakness(PRESETS.A.fallbackResult.tags);
+      } else {
+        renderWeaknessProfile();
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
