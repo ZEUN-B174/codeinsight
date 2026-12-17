@@ -140,6 +140,12 @@
       border-color: rgba(245, 158, 11, 0.35);
     }
 
+    .mode-badge.checking {
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.12);
+      border-color: rgba(59, 130, 246, 0.35);
+    }
+
     .mode-dot {
       width: 8px;
       height: 8px;
@@ -154,6 +160,11 @@
 
     .mode-badge.fallback .mode-dot {
       background: var(--status-fallback);
+    }
+
+    .mode-badge.checking .mode-dot {
+      background: var(--accent-blue);
+      animation: pulse 1s infinite;
     }
 
     @keyframes pulse {
@@ -176,9 +187,14 @@
       transition: all 0.18s ease;
     }
 
-    .btn-ghost:hover {
+    .btn-ghost:hover:not(:disabled) {
       background: #1e293b;
       border-color: var(--accent-indigo);
+    }
+
+    .btn-ghost:disabled {
+      opacity: 0.55;
+      cursor: wait;
     }
 
     /* ===== Main 2-Column 16:9 Workspace ===== */
@@ -479,7 +495,7 @@
       transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
     }
 
-    .btn-primary:hover {
+    .btn-primary:hover:not(:disabled) {
       transform: translateY(-1px);
       box-shadow: 0 8px 24px rgba(99, 102, 241, 0.5);
     }
@@ -804,12 +820,11 @@
 
     .hint-content {
       display: none;
-      padding: 0 13px 11px 13px;
+      padding: 9px 13px 11px 13px;
       font-size: 13px;
       color: #dbeafe;
       line-height: 1.58;
       border-top: 1px solid rgba(255, 255, 255, 0.05);
-      padding-top: 9px;
       background: rgba(11, 16, 27, 0.55);
     }
 
@@ -922,7 +937,7 @@
       border-radius: var(--radius-md);
     }
 
-    /* ===== Modal: API Key Config ===== */
+    /* ===== Modal: API Key Config & Validation ===== */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -941,7 +956,7 @@
 
     .modal-card {
       width: 100%;
-      max-width: 470px;
+      max-width: 500px;
       background: var(--bg-surface);
       border: 1px solid var(--border-strong);
       border-radius: var(--radius-lg);
@@ -953,7 +968,7 @@
       padding: 18px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 13px;
     }
 
     .form-group {
@@ -984,6 +999,38 @@
       border-color: var(--accent-indigo);
     }
 
+    .verify-box {
+      display: none;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.45;
+      border: 1px solid transparent;
+    }
+
+    .verify-box.show {
+      display: block;
+    }
+
+    .verify-box.checking {
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.12);
+      border-color: rgba(59, 130, 246, 0.35);
+    }
+
+    .verify-box.success {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .verify-box.error {
+      color: #fda4af;
+      background: rgba(244, 63, 94, 0.12);
+      border-color: rgba(244, 63, 94, 0.35);
+    }
+
     .modal-notice {
       font-size: 11.5px;
       color: var(--text-muted);
@@ -1002,6 +1049,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     .modal-actions-right {
@@ -1009,7 +1057,6 @@
       gap: 8px;
     }
 
-    /* Responsive safeguard for smaller viewports */
     @media (max-width: 1120px) {
       .workspace {
         grid-template-columns: 1fr;
@@ -1055,7 +1102,6 @@
   <main class="workspace">
     <!-- Left Column: Problem & Code Editor -->
     <section class="col-left">
-      <!-- Fixed Problem Card -->
       <article class="card">
         <div class="card-header">
           <div class="card-title">
@@ -1087,7 +1133,6 @@
         </div>
       </article>
 
-      <!-- Wrong Answer Presets & Code Editor Card -->
       <article class="card">
         <div class="card-header">
           <div class="card-title">
@@ -1237,11 +1282,11 @@
     </section>
   </main>
 
-  <!-- ===== Modal: Gemini API Key Setup ===== -->
+  <!-- ===== Modal: Gemini API Key Setup + Live Validation ===== -->
   <div id="apiModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
     <div class="modal-card">
       <div class="card-header">
-        <div class="card-title" id="apiModalTitle">Gemini API 키 설정</div>
+        <div class="card-title" id="apiModalTitle">Gemini API 키 설정 및 유효성 검사</div>
         <button type="button" id="closeApiModalBtn" class="btn-ghost" style="padding:3px 9px;">✕</button>
       </div>
       <div class="modal-body">
@@ -1253,16 +1298,22 @@
           <label for="modelNameInput">Gemini 모델명 (상단 변수 GEMINI_MODEL 연동)</label>
           <input id="modelNameInput" type="text" class="form-input" />
         </div>
+
+        <div id="verifyStatusBox" class="verify-box" role="status" aria-live="polite"></div>
+
         <div class="modal-notice">
-          • API 키는 소스 코드에 하드코딩되지 않으며, 현재 브라우저의 <strong>localStorage</strong>에만 임시 저장됩니다.<br />
-          • 키가 비어 있거나 호출 오류(429/CORS/네트워크 장애) 발생 시, 발표가 중단되지 않도록 즉시 <strong>오프라인 데모 폴백</strong>으로 자동 전환됩니다.
+          • API 키는 소스 코드에 하드코딩되지 않으며, <strong>유효성 검사 통과 후</strong> 브라우저 <strong>localStorage</strong>에만 임시 저장됩니다.<br />
+          • 키가 비어 있거나 발표 중 호출 오류(429/CORS/네트워크 장애) 발생 시, 멈추지 않고 즉시 <strong>오프라인 데모 폴백</strong>으로 자동 전환됩니다.
         </div>
       </div>
       <div class="modal-footer">
         <button type="button" id="clearApiKeyBtn" class="btn-reset">키 삭제 (오프라인)</button>
         <div class="modal-actions-right">
-          <button type="button" id="cancelApiModalBtn" class="btn-ghost">취소</button>
-          <button type="button" id="saveApiKeyBtn" class="btn-primary" style="padding:7px 14px;">저장</button>
+          <button type="button" id="testApiKeyBtn" class="btn-ghost">연결 테스트</button>
+          <button type="button" id="saveApiKeyBtn" class="btn-primary" style="padding:7px 14px;">
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="saveApiKeyLabel">검증 후 저장</span>
+          </button>
         </div>
       </div>
     </div>
@@ -1436,11 +1487,13 @@ def solve(N, M, grid):
       openApiModalBtn: document.getElementById("openApiModalBtn"),
       apiModal: document.getElementById("apiModal"),
       closeApiModalBtn: document.getElementById("closeApiModalBtn"),
-      cancelApiModalBtn: document.getElementById("cancelApiModalBtn"),
+      testApiKeyBtn: document.getElementById("testApiKeyBtn"),
       saveApiKeyBtn: document.getElementById("saveApiKeyBtn"),
+      saveApiKeyLabel: document.getElementById("saveApiKeyLabel"),
       clearApiKeyBtn: document.getElementById("clearApiKeyBtn"),
       apiKeyInput: document.getElementById("apiKeyInput"),
       modelNameInput: document.getElementById("modelNameInput"),
+      verifyStatusBox: document.getElementById("verifyStatusBox"),
 
       presetABtn: document.getElementById("presetABtn"),
       presetBBtn: document.getElementById("presetBBtn"),
@@ -1466,7 +1519,7 @@ def solve(N, M, grid):
     };
 
     let activePresetId = "A";
-    let unlockedHintStep = 0; // 0: 아직 안 열림, 1: 1단계 열림, 2: 2단계 열림, 3: 3단계 열림
+    let unlockedHintStep = 0;
 
     /* =========================================================================
      * 4. 유틸리티 함수
@@ -1489,14 +1542,26 @@ def solve(N, M, grid):
       if (saved) GEMINI_MODEL = saved;
     }
 
-    function setModeBadge(isLive, detailText) {
-      if (isLive) {
-        els.modeBadge.className = "mode-badge live";
+    function setModeBadge(state, detailText) {
+      // state: 'live' | 'fallback' | 'checking'
+      els.modeBadge.className = `mode-badge ${state}`;
+      if (state === "live") {
         els.modeBadgeText.textContent = detailText || "Live API";
+      } else if (state === "checking") {
+        els.modeBadgeText.textContent = detailText || "API 키 확인 중...";
       } else {
-        els.modeBadge.className = "mode-badge fallback";
         els.modeBadgeText.textContent = detailText || "오프라인 데모 폴백";
       }
+    }
+
+    function setVerifyStatus(type, message) {
+      if (!type || !message) {
+        els.verifyStatusBox.className = "verify-box";
+        els.verifyStatusBox.textContent = "";
+        return;
+      }
+      els.verifyStatusBox.className = `verify-box show ${type}`;
+      els.verifyStatusBox.textContent = message;
     }
 
     function updateLineNumbers() {
@@ -1509,7 +1574,93 @@ def solve(N, M, grid):
     }
 
     /* =========================================================================
-     * 5. 누적 약점 데이터 프로파일 (localStorage)
+     * 5. Gemini API 키 & 모델명 실시간 유효성 검사 (토큰 소모 없음)
+     * ========================================================================= */
+    async function validateGeminiApiKey(apiKey, modelName) {
+      const cleanKey = (apiKey || "").trim();
+      const cleanModel = (modelName || GEMINI_MODEL).trim();
+
+      if (!cleanKey) {
+        return { ok: false, reason: "API 키를 입력해 주세요." };
+      }
+
+      // 1차 클라이언트 형식 점검 (공백·한글·비정상 문자 차단)
+      if (!/^[\x21-\x7E]+$/.test(cleanKey) || cleanKey.length < 20) {
+        return { ok: false, reason: "API 키 형식이 올바르지 않습니다. (공백·오타 없이 Google AI Studio 키 전체를 붙여넣어 주세요)" };
+      }
+
+      if (!cleanModel) {
+        return { ok: false, reason: "모델명을 입력해 주세요. (예: gemini-3.5-flash-lite)" };
+      }
+
+      // 2차 실제 Google API 서버 검증 (GET models/{model} -> 키 + 모델 동시 검증, 생성 토큰 0 소모)
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        cleanModel
+      )}?key=${encodeURIComponent(cleanKey)}`;
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+      try {
+        const res = await fetch(url, { method: "GET", signal: controller.signal });
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
+
+        if (res.ok) {
+          const displayName = data?.displayName || cleanModel;
+          return {
+            ok: true,
+            displayName,
+            message: `연결 성공! 유효한 API 키이며 모델(${displayName}) 사용이 가능합니다.`
+          };
+        }
+
+        const apiMsg = data?.error?.message || "";
+        if (res.status === 400) {
+          return {
+            ok: false,
+            reason: `유효하지 않은 API 키입니다 (HTTP 400). 키를 다시 확인해 주세요.${apiMsg ? " — " + apiMsg : ""}`
+          };
+        }
+        if (res.status === 403) {
+          return {
+            ok: false,
+            reason: `API 키 접근 권한이 거부되었습니다 (HTTP 403). 도메인 제한 또는 프로젝트 설정을 확인해 주세요.`
+          };
+        }
+        if (res.status === 404) {
+          return {
+            ok: false,
+            reason: `모델 '${cleanModel}'을(를) 찾을 수 없습니다 (HTTP 404). 모델명을 확인해 주세요. (예: gemini-3.5-flash-lite, gemini-2.5-flash)`
+          };
+        }
+        if (res.status === 429) {
+          return {
+            ok: false,
+            reason: `API 호출 한도(429)에 도달했습니다. 잠시 후 재시도하거나 오프라인 데모 모드로 시연하세요.`
+          };
+        }
+
+        return {
+          ok: false,
+          reason: `검증 실패 (HTTP ${res.status})${apiMsg ? " — " + apiMsg : ""}`
+        };
+      } catch (err) {
+        if (err.name === "AbortError") {
+          return { ok: false, reason: "검증 요청 시간이 초과되었습니다 (8초). 네트워크 상태를 확인해 주세요." };
+        }
+        return { ok: false, reason: "네트워크/CORS 오류로 검증에 실패했습니다. 인터넷 연결을 확인해 주세요." };
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    /* =========================================================================
+     * 6. 누적 약점 데이터 프로파일 (localStorage)
      * ========================================================================= */
     function loadProfile() {
       try {
@@ -1575,7 +1726,7 @@ def solve(N, M, grid):
     }
 
     /* =========================================================================
-     * 6. 3단계 교차 검증 결과 렌더링
+     * 7. 3단계 교차 검증 결과 렌더링
      * ========================================================================= */
     function renderMazeGrid(grid) {
       const safeGrid =
@@ -1653,7 +1804,6 @@ def solve(N, M, grid):
     }
 
     function renderAnalysisResult(result, metaLabel) {
-      // 1단계: AST 구조 진단
       const tags = Array.isArray(result.tags) && result.tags.length > 0 ? result.tags : ["구조 결함 감지"];
       els.astTags.innerHTML = tags
         .map((t, idx) => `<span class="defect-tag ${idx > 0 ? "secondary" : ""}"># ${escapeHtml(t)}</span>`)
@@ -1661,34 +1811,27 @@ def solve(N, M, grid):
       els.astSummary.textContent = result.summary || "구조적 결함이 감지되었습니다.";
       els.astSuspectLine.innerHTML = `<span class="ln">AST POINT</span><span>${escapeHtml(result.suspectLine || "탐색 루프 핵심 구간")}</span>`;
 
-      // 2단계: 검증 반례
       const ce = result.counterexample || {};
       renderMazeGrid(ce.grid);
       els.ceInput.textContent = ce.inputText || "N = 3, M = 3\ngrid = [[1,1,1], [1,1,1], [1,1,1]]";
       els.ceExpected.textContent = ce.expectedOutput || "5";
       els.ceFailure.textContent = ce.failureCause || "예상치 못한 런타임 오류 또는 시간 초과 발생";
 
-      // 3단계: 스포일러 방지 힌트
       renderHints(result.hints);
-
-      // 메타 텍스트
       els.engineMeta.textContent = metaLabel;
     }
 
     /* =========================================================================
-     * 7. 오프라인 정적 휴리스틱 폴백 판별 + Gemini REST API 호출
+     * 8. 오프라인 정적 휴리스틱 폴백 + Gemini REST API 호출
      * ========================================================================= */
     function detectFallbackResult(code) {
       const normalized = code.replace(/\s+/g, " ");
-      // 경계 조건에 <= N 또는 <= M 패턴이 있으면 프리셋 B 진단 적용
       if (/<=\s*N\b|<=\s*n\b|<=\s*M\b|<=\s*m\b/.test(normalized)) {
         return { data: PRESETS.B.fallbackResult, label: "Fallback Engine · 경계조건 AST 패턴 매칭" };
       }
-      // popleft 이후 visited[x][y] = True 패턴이 있으면 프리셋 A 진단 적용
       if (/popleft\s*\(\)/.test(normalized) && /visited\[x\]\[y\]\s*=\s*True/.test(normalized)) {
         return { data: PRESETS.A.fallbackResult, label: "Fallback Engine · 방문처리 지연 AST 패턴 매칭" };
       }
-      // 프리셋 선택 상태 기반 보조 매칭
       if (activePresetId === "A" || activePresetId === "B") {
         return {
           data: PRESETS[activePresetId].fallbackResult,
@@ -1789,23 +1932,21 @@ ${code}`;
       if (apiKey) {
         try {
           const aiResult = await callGeminiAPI(apiKey, code);
-          setModeBadge(true, "Live API");
+          setModeBadge("live", "Live API");
           renderAnalysisResult(aiResult, `Live API (${GEMINI_MODEL}) · ${timestamp}`);
           recordWeakness(aiResult.tags);
           els.analyzeStatusText.textContent = `Gemini Live API(${GEMINI_MODEL}) 분석이 완료되었습니다.`;
         } catch (err) {
-          // 에러 팝업으로 멈추지 않고 즉시 오프라인 데모 폴백 전환
           console.warn("[CodeInsight] Live API 호출 실패 -> 오프라인 데모 폴백 전환:", err);
-          setModeBadge(false, "오프라인 데모 폴백");
+          setModeBadge("fallback", "오프라인 데모 폴백");
           const fallback = detectFallbackResult(code);
           renderAnalysisResult(fallback.data, `${fallback.label} · ${timestamp}`);
           recordWeakness(fallback.data.tags);
           els.analyzeStatusText.textContent = "API 응답 지연/오류로 오프라인 데모 엔진으로 자동 폴백되었습니다.";
         }
       } else {
-        // 키 미입력 시 자연스러운 분석 시뮬레이션 후 오프라인 데모 렌더링
         await new Promise((r) => setTimeout(r, 380));
-        setModeBadge(false, "오프라인 데모 폴백");
+        setModeBadge("fallback", "오프라인 데모 폴백");
         const fallback = detectFallbackResult(code);
         renderAnalysisResult(fallback.data, `${fallback.label} · ${timestamp}`);
         recordWeakness(fallback.data.tags);
@@ -1818,7 +1959,7 @@ ${code}`;
     }
 
     /* =========================================================================
-     * 8. 프리셋 전환 & 이벤트 바인딩
+     * 9. 프리셋 전환 & 이벤트 바인딩
      * ========================================================================= */
     function selectPreset(presetId) {
       activePresetId = presetId;
@@ -1855,10 +1996,18 @@ ${code}`;
       els.analyzeStatusText.textContent = "누적 약점 데이터 프로파일이 초기화되었습니다.";
     });
 
-    // API Key 모달 제어
+    // API Key 모달 제어 + 실시간 유효성 검사
+    function setModalBusy(isBusy) {
+      els.testApiKeyBtn.disabled = isBusy;
+      els.saveApiKeyBtn.disabled = isBusy;
+      els.saveApiKeyBtn.classList.toggle("loading", isBusy);
+      els.saveApiKeyLabel.textContent = isBusy ? "검증 중..." : "검증 후 저장";
+    }
+
     function openApiModal() {
       els.apiKeyInput.value = getStoredApiKey();
       els.modelNameInput.value = GEMINI_MODEL;
+      setVerifyStatus(null, "");
       els.apiModal.classList.add("open");
     }
 
@@ -1868,57 +2017,101 @@ ${code}`;
 
     els.openApiModalBtn.addEventListener("click", openApiModal);
     els.closeApiModalBtn.addEventListener("click", closeApiModal);
-    els.cancelApiModalBtn.addEventListener("click", closeApiModal);
     els.apiModal.addEventListener("click", (e) => {
       if (e.target === els.apiModal) closeApiModal();
     });
 
-    els.saveApiKeyBtn.addEventListener("click", () => {
+    // 연결 테스트 버튼 (저장하지 않고 유효성만 즉시 확인)
+    els.testApiKeyBtn.addEventListener("click", async () => {
       const key = els.apiKeyInput.value.trim();
-      const model = els.modelNameInput.value.trim();
+      const model = els.modelNameInput.value.trim() || GEMINI_MODEL;
 
-      if (model) {
+      setModalBusy(true);
+      setVerifyStatus("checking", "Google Gemini API 서버에 키와 모델 유효성을 확인하는 중...");
+
+      const result = await validateGeminiApiKey(key, model);
+      setModalBusy(false);
+
+      if (result.ok) {
+        setVerifyStatus("success", `✓ ${result.message}`);
+      } else {
+        setVerifyStatus("error", `✕ ${result.reason}`);
+      }
+    });
+
+    // 검증 후 저장 버튼 (유효성 통과 시에만 Live API 활성화)
+    els.saveApiKeyBtn.addEventListener("click", async () => {
+      const key = els.apiKeyInput.value.trim();
+      const model = els.modelNameInput.value.trim() || GEMINI_MODEL;
+
+      // 키를 비우고 저장하면 오프라인 데모 모드로 깔끔하게 전환
+      if (!key) {
+        localStorage.removeItem(STORAGE_KEYS.API_KEY);
         GEMINI_MODEL = model;
         localStorage.setItem(STORAGE_KEYS.MODEL, model);
+        setModeBadge("fallback", "오프라인 데모 폴백");
+        els.analyzeStatusText.textContent = "API 키가 비어 있어 오프라인 데모 폴백 모드로 전환했습니다.";
+        closeApiModal();
+        return;
       }
 
-      if (key) {
+      setModalBusy(true);
+      setVerifyStatus("checking", "API 키 및 모델 유효성 검증 중...");
+
+      const result = await validateGeminiApiKey(key, model);
+      setModalBusy(false);
+
+      if (result.ok) {
+        GEMINI_MODEL = model;
+        localStorage.setItem(STORAGE_KEYS.MODEL, model);
         localStorage.setItem(STORAGE_KEYS.API_KEY, key);
-        setModeBadge(true, "Live API");
-        els.analyzeStatusText.textContent = `Gemini API 키 저장 완료 (모델: ${GEMINI_MODEL}).`;
+        setModeBadge("live", "Live API");
+        setVerifyStatus("success", `✓ ${result.message}`);
+        els.analyzeStatusText.textContent = `API 키 검증 통과 · Live API(${GEMINI_MODEL}) 활성화 완료.`;
+        setTimeout(closeApiModal, 550);
       } else {
-        localStorage.removeItem(STORAGE_KEYS.API_KEY);
-        setModeBadge(false, "오프라인 데모 폴백");
-        els.analyzeStatusText.textContent = "API 키가 비어 있어 오프라인 데모 폴백 모드로 동작합니다.";
+        // 검증 실패 시 거짓 Live API 배지 방지
+        setVerifyStatus("error", `✕ 저장 중단: ${result.reason}`);
+        setModeBadge("fallback", "오프라인 데모 폴백");
       }
-      closeApiModal();
     });
 
     els.clearApiKeyBtn.addEventListener("click", () => {
       localStorage.removeItem(STORAGE_KEYS.API_KEY);
       els.apiKeyInput.value = "";
-      setModeBadge(false, "오프라인 데모 폴백");
+      setVerifyStatus(null, "");
+      setModeBadge("fallback", "오프라인 데모 폴백");
       els.analyzeStatusText.textContent = "저장된 API 키를 삭제하고 오프라인 데모 모드로 전환했습니다.";
       closeApiModal();
     });
 
     /* =========================================================================
-     * 9. 초기 화면 세팅 (열자마자 빈 화면이 보이지 않도록 프리셋 A 준비)
+     * 10. 초기 화면 세팅 (새로고침 시 기존 키 백그라운드 자동 재검증 포함)
      * ========================================================================= */
-    function init() {
+    async function init() {
       loadStoredModel();
-      setModeBadge(Boolean(getStoredApiKey()));
       selectPreset("A");
-
-      // 첫 화면에서 우측 리포트가 비어 있지 않도록 프리셋 A 진단 결과 미리 렌더링
       renderAnalysisResult(PRESETS.A.fallbackResult, "초기 시연 뷰 · 프리셋 A (오답 분석 실행으로 실시간 갱신)");
 
-      // 누적 프로파일이 비어 있으면 시연/캡처용 1회 초기 시드 세팅 (초기화 버튼으로 언제든 리셋 가능)
       const currentProfile = loadProfile();
       if (currentProfile.totalRuns === 0) {
         recordWeakness(PRESETS.A.fallbackResult.tags);
       } else {
         renderWeaknessProfile();
+      }
+
+      const existingKey = getStoredApiKey();
+      if (existingKey) {
+        setModeBadge("checking", "API 키 확인 중...");
+        const check = await validateGeminiApiKey(existingKey, GEMINI_MODEL);
+        if (check.ok) {
+          setModeBadge("live", "Live API");
+        } else {
+          setModeBadge("fallback", "오프라인 데모 폴백");
+          els.analyzeStatusText.textContent = "저장된 API 키 재검증 실패 → 오프라인 데모 모드로 대기 중입니다.";
+        }
+      } else {
+        setModeBadge("fallback", "오프라인 데모 폴백");
       }
     }
 
